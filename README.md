@@ -238,4 +238,4 @@ python -m evaluation.run_evaluation --verbose
 
 ## Author
 
-Nagashree Kudligi
+Nagashree Kudligi Nagaraja
