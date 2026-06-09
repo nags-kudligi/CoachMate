@@ -1,0 +1,82 @@
+[
+  {
+    "id": "strong_star_leadership",
+    "question": "Tell me about a time you led a cross-functional team through a high-stakes project.",
+    "answer": "Situation: In my role as a senior engineer at Acme Corp, our checkout service was failing during peak traffic and revenue was at risk. Task: I was asked to lead a cross-functional team of five engineers and two PMs to restore stability within two weeks. Action: I ran a daily war room, split the work into incident triage and long-term fixes, and I personally implemented the caching layer that reduced database load. Result: We cut error rates by 92% within ten days and saved an estimated $1.2M in lost sales during the holiday season.",
+    "question_type": "leadership",
+    "expected_overall_min": 1.0,
+    "expected_overall_max": 2.0,
+    "expected_components_min": 0,
+    "expected_missing_min": 3
+  },
+  {
+    "id": "strong_star_conflict",
+    "question": "Describe a conflict you navigated with a stakeholder.",
+    "answer": "When I was a project lead, two directors disagreed on product scope. My task was to align them before launch. I scheduled separate listening sessions, documented requirements, and proposed a phased rollout. I presented trade-offs with data from user research. As a result, we launched on time and adoption exceeded the target by 18% in the first month.",
+    "question_type": "teamwork",
+    "expected_overall_min": 1.25,
+    "expected_overall_max": 2.0,
+    "expected_components_min": 0,
+    "expected_missing_min": 2
+  },
+  {
+    "id": "weak_one_liner",
+    "question": "Tell me about a time you showed leadership.",
+    "answer": "I am a hard worker and a good leader.",
+    "question_type": "leadership",
+    "expected_overall_min": 1.0,
+    "expected_overall_max": 1.25,
+    "expected_components_min": 0,
+    "expected_missing_min": 3
+  },
+  {
+    "id": "missing_result",
+    "question": "Tell me about a time you solved a difficult technical problem.",
+    "answer": "Situation: Our API latency was high. Task: I needed to improve performance. Action: I profiled the service, added indexes, and refactored the hot path. I coordinated with the infra team and deployed the fix over two sprints.",
+    "question_type": "problem-solving",
+    "expected_overall_min": 1.25,
+    "expected_overall_max": 2.0,
+    "expected_components_min": 0,
+    "expected_missing_min": 3
+  },
+  {
+    "id": "good_metrics_result",
+    "question": "Tell me about a time you delivered measurable impact.",
+    "answer": "In my last role I owned the onboarding funnel. The goal was to reduce drop-off. I redesigned the signup flow and ran A/B tests. I implemented progressive disclosure and fixed three UX bugs. The outcome was a 24% increase in completed signups and a 15% lift in activation within six weeks.",
+    "question_type": "results",
+    "expected_overall_min": 1.25,
+    "expected_overall_max": 2.0,
+    "expected_components_min": 0,
+    "expected_missing_min": 2
+  },
+  {
+    "id": "failure_story",
+    "question": "Tell me about a time you failed or made a mistake.",
+    "answer": "Situation: I shipped a feature without enough QA. Task: I had to own the rollback and customer communication. Action: I apologized to stakeholders, wrote a postmortem, and added automated regression tests. Result: We regained customer trust and similar incidents dropped to zero over the next quarter.",
+    "question_type": "failure",
+    "expected_overall_min": 1.5,
+    "expected_overall_max": 2.25,
+    "expected_components_min": 0,
+    "expected_missing_min": 2
+  },
+  {
+    "id": "vague_we_statements",
+    "question": "Tell me about a time you influenced without authority.",
+    "answer": "We had a problem with deadlines. We decided to change the process. We talked to teams and we improved things. It went better after that.",
+    "question_type": "leadership",
+    "expected_overall_min": 1.0,
+    "expected_overall_max": 1.5,
+    "expected_components_min": 0,
+    "expected_missing_min": 3
+  },
+  {
+    "id": "amazon_style_ownership",
+    "question": "Tell me about a time you took ownership beyond your formal role.",
+    "answer": "While I was a backend engineer, I noticed our on-call runbooks were outdated. I took ownership of rewriting them, trained four teammates, and created dashboards for key SLOs. Customer-reported incidents fell by 35% and mean time to recovery improved from 45 minutes to 12 minutes.",
+    "question_type": "leadership",
+    "expected_overall_min": 1.25,
+    "expected_overall_max": 2.0,
+    "expected_components_min": 0,
+    "expected_missing_min": 2
+  }
+]
