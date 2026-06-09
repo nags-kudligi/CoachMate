@@ -43,7 +43,7 @@ CoachMate/
 │   │   ├── main.py              # FastAPI entry point
 │   │   ├── api/routes/          # HTTP route handlers
 │   │   ├── services/
-│   │   │   ├── agent/           # Orchestrator, interview & coaching agents
+│   │   │   ├── agent/           # InterviewCoachAgent, CoachingAgent, tools, planners
 │   │   │   ├── rag/             # RAGPipeline, ResumeRAGPipeline, vector store
 │   │   │   ├── mcp_server.py    # MCP tool definitions (server)
 │   │   │   ├── mcp_client.py    # MCP client (list_tools / call_tool)
@@ -152,8 +152,8 @@ npm start        # http://localhost:3000
 | Endpoint | MCP path |
 |----------|----------|
 | `POST /api/chat/message` | `MCPOrchestrator` → `list_tools()` → `call_tool()` per [docs/SKILLS.md](docs/SKILLS.md) |
-| `POST /api/chat/generate-question` | `call_tool("generate_question")` (resume slots still use `ResumeRAGPipeline`) |
-| `POST /api/chat/evaluate-answer` | `call_tool("evaluate_answer")` + optional Gemini company-fit enrichment |
+| `POST /api/chat/generate-question` | `call_tool("generate_question")` when no resume chunks; otherwise `ResumeRAGPipeline` for all session questions |
+| `POST /api/chat/evaluate-answer` | `call_tool("evaluate_answer")` + Gemini company-fit enrichment (Claude fallback if Gemini fails) |
 
 Intent routing (keyword planner with safe fallback):
 
@@ -165,7 +165,7 @@ Intent routing (keyword planner with safe fallback):
 | Resume / profile | `get_user_history` |
 | Default coaching | `get_user_history` + `retrieve_context` |
 
-The React UI uses `/api/chat/generate-question` and `/api/chat/evaluate-answer` for the 5-question practice flow. Resume-grounded questions apply to the first two questions when a resume is uploaded.
+The React UI uses `/api/chat/generate-question` and `/api/chat/evaluate-answer` for the 5-question practice flow. A **resume is required to start** a session; when one is uploaded, **all five questions** are resume-grounded (via `ResumeRAGPipeline`), not just the first two.
 
 ---
 
@@ -232,7 +232,7 @@ python -m evaluation.run_evaluation --verbose
 - **422 / startup errors** — ensure all required env vars are set in `backend/.env`
 - **Cannot reach API** — confirm the backend is running and `REACT_APP_API_URL` matches
 - **Port in use** — change the Uvicorn port and update `REACT_APP_API_URL`
-- **Gemini quota errors** — the app falls back to Claude, then OpenAI
+- **Gemini quota errors** — question generation falls back to Claude, then OpenAI; answer evaluation enrichment falls back to Claude only (rule-based STAR scoring via MCP always runs first)
 
 ---
 
