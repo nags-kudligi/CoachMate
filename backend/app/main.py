@@ -15,7 +15,9 @@ from app.services.agent.coaching_agent import CoachingAgent
 from app.services.memory.memory_manager import MemoryManager
 from app.services.mcp_server import init_mcp_server
 from app.api.routes import chat, documents, resume
-from app.api.routes.mcp_routes import router as mcp_router
+from starlette.routing import Mount, Route
+
+from app.api.routes.mcp_routes import MCPSseApp, transport
 from app.models.schemas import RAGQueryRequest, RAGQueryResponse
 
 logger = logging.getLogger(__name__)
@@ -57,7 +59,9 @@ app.include_router(documents.router, prefix="/api/documents", tags=["documents"]
                    dependencies=[Depends(get_rag_pipeline)])
 app.include_router(resume.router,    prefix="/api/resume",    tags=["resume"],
                    dependencies=[Depends(get_rag_pipeline)])
-app.include_router(mcp_router,       prefix="/api/mcp",       tags=["mcp"])
+# MCP SSE transport — raw ASGI mounts (see mcp_routes.py for why not FastAPI router)
+app.routes.append(Route("/api/mcp/sse", endpoint=MCPSseApp()))
+app.routes.append(Mount("/api/mcp/messages", app=transport.handle_post_message))
 
 
 @app.on_event("startup")

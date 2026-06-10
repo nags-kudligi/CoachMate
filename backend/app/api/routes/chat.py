@@ -25,6 +25,57 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
+def _is_substantive_answer(text: str) -> bool:
+    """Reject blanks, one-word replies, and ultra-short placeholders."""
+    t = (text or "").strip()
+    if len(t) < 12:
+        return False
+    words = [w for w in re.split(r"\s+", t) if w]
+    return len(words) >= 3
+
+
+def _no_answer_evaluation(company: str) -> dict:
+    """Fixed 0/10 when the candidate did not provide a real answer."""
+    def _zero(note: str) -> dict:
+        return {"score": 0.0, "feedback": note}
+
+    return {
+        "overall_score": 0.0,
+        "feedback": (
+            "No substantive answer was submitted. Submit a complete STAR behavioral response "
+            f"to receive a score aligned with {company}'s interview bar."
+        ),
+        "star_scores": {
+            "Situation": _zero("No context provided"),
+            "Task": _zero("No task or goal described"),
+            "Action": _zero("No actions described"),
+            "Result": _zero("No outcomes described"),
+        },
+        "strengths": [],
+        "improvement_areas": [
+            "Provide a full STAR answer with context, your role, actions you took, and measurable results",
+        ],
+        "company_fit_score": 0.0,
+        "company": company,
+        "evaluation_source": "no_substantive_answer",
+    }
+
+
+def _merge_llm_enrichment(evaluation: dict, enriched: dict, *, source: str) -> None:
+    """Apply a Gemini/Claude evaluation dict onto the response payload."""
+    evaluation["company_fit_score"] = enriched.get("company_fit_score")
+    evaluation["feedback"] = enriched.get("feedback") or evaluation.get("feedback")
+    evaluation["strengths"] = enriched.get("strengths") or evaluation.get("strengths", [])
+    evaluation["improvement_areas"] = (
+        enriched.get("improvement_areas") or evaluation.get("improvement_areas", [])
+    )
+    if enriched.get("star_scores"):
+        evaluation["star_scores"] = enriched["star_scores"]
+    if enriched.get("overall_score") is not None:
+        evaluation["overall_score"] = enriched["overall_score"]
+    evaluation["evaluation_source"] = source
+
+
 def _build_evaluation_result(
     evaluation: dict,
     *,
@@ -398,54 +449,58 @@ async def evaluate_answer(
             values_source_type = "built_in_defaults"
 
         q_num = getattr(request, "question_index", None)
+        answer = (request.message or "").strip()
+        q_number = int(q_num) if q_num and int(q_num) >= 1 else 1
 
-        mcp = get_mcp_client()
-        mcp_payload = await mcp.call_tool(
-            "evaluate_answer",
-            {
-                "answer": request.message,
-                "question": question,
-                "question_type": "general",
-            },
-            intent="interview",
-        )
-        evaluation = mcp_eval_to_frontend_format(mcp_payload, company=company)
-        tools_used = ["mcp_evaluate_answer", "mcp_protocol"]
+        if not _is_substantive_answer(answer):
+            evaluation = _no_answer_evaluation(company)
+            tools_used: List[str] = []
+        else:
+            mcp = get_mcp_client()
+            mcp_payload = await mcp.call_tool(
+                "evaluate_answer",
+                {
+                    "answer": answer,
+                    "question": question,
+                    "question_type": "general",
+                },
+                intent="interview",
+            )
+            evaluation = mcp_eval_to_frontend_format(mcp_payload, company=company)
+            tools_used = ["mcp_evaluate_answer", "mcp_protocol"]
 
-        try:
-            gemini_service = GeminiService()
-            enriched = await gemini_service.evaluate_answer(
-                question=question,
-                answer=request.message,
-                company=company,
-                company_values_context=company_values_context,
-            )
-            evaluation["company_fit_score"] = enriched.get("company_fit_score")
-            evaluation["feedback"] = enriched.get("feedback") or evaluation.get("feedback")
-            evaluation["strengths"] = enriched.get("strengths") or evaluation.get("strengths", [])
-            evaluation["improvement_areas"] = (
-                enriched.get("improvement_areas") or evaluation.get("improvement_areas", [])
-            )
-            if enriched.get("star_scores"):
-                evaluation["star_scores"] = enriched["star_scores"]
-            if enriched.get("overall_score") is not None:
-                evaluation["overall_score"] = enriched["overall_score"]
-            tools_used.append("gemini_company_enrichment")
-        except Exception as gemini_error:
-            logger.warning("Gemini company enrichment skipped: %s", gemini_error)
+            llm_ok = False
             try:
-                claude_service = _get_agent(memory_manager).claude
-                enriched = await claude_service.evaluate_answer(
+                gemini_service = GeminiService()
+                enriched = await gemini_service.evaluate_answer(
                     question=question,
-                    answer=request.message,
+                    answer=answer,
                     company=company,
                     company_values_context=company_values_context,
+                    question_number=q_number,
                 )
-                evaluation["company_fit_score"] = enriched.get("company_fit_score")
-                evaluation["feedback"] = enriched.get("feedback") or evaluation.get("feedback")
-                tools_used.append("claude_company_enrichment")
-            except Exception as claude_error:
-                logger.warning("Claude company enrichment skipped: %s", claude_error)
+                _merge_llm_enrichment(evaluation, enriched, source="gemini_evaluation")
+                tools_used.append("gemini_evaluation")
+                llm_ok = True
+            except Exception as gemini_error:
+                logger.warning("Gemini evaluation skipped, trying Claude: %s", gemini_error)
+                try:
+                    claude_service = _get_agent(memory_manager).claude
+                    enriched = await claude_service.evaluate_answer(
+                        question=question,
+                        answer=answer,
+                        company=company,
+                        company_values_context=company_values_context,
+                        question_number=q_number,
+                    )
+                    _merge_llm_enrichment(evaluation, enriched, source="claude_evaluation")
+                    tools_used.append("claude_evaluation")
+                    llm_ok = True
+                except Exception as claude_error:
+                    logger.warning("Claude evaluation skipped: %s", claude_error)
+
+            if not llm_ok:
+                logger.info("Using heuristic MCP scores only (no LLM evaluator available)")
 
         result = _build_evaluation_result(
             evaluation, company=company, question_number=q_num

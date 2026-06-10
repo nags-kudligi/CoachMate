@@ -123,6 +123,7 @@ Official {company} core values / principles context (sole rubric source):
 MANDATORY:
 - Evaluate based on the official values/principles context above.
 - Tie strengths and improvement areas to that context (name the relevant value/principle in feedback).
+- If the answer is empty, a placeholder, or lacks a real behavioral example, set overall_score and all STAR scores to 0.
 - If the answer cannot be judged against the provided context, state that explicitly in feedback.
 
 Return ONLY this JSON:

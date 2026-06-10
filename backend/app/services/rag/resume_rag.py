@@ -555,13 +555,68 @@ Return only the question text — no numbering, no title, no preamble."""
     # ──────────────────────────────────────────────────────────
     # Stats / delete
     # ──────────────────────────────────────────────────────────
+    _UPLOAD_NAME_RE = re.compile(
+        r"^(.+)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|docx|doc|txt)$",
+        re.IGNORECASE,
+    )
+
+    def _latest_upload_path(self, user_id: str) -> Optional[str]:
+        """Most recent resume file on disk for this user (upload naming: {user_id}_{uuid}.ext)."""
+        uid = str(user_id).strip()
+        upload_dir = settings.upload_dir
+        if not os.path.isdir(upload_dir):
+            return None
+        pattern = os.path.join(upload_dir, f"{uid}_*")
+        matches = [p for p in glob.glob(pattern) if os.path.isfile(p)]
+        if not matches:
+            return None
+        return max(matches, key=os.path.getmtime)
+
+    def list_indexed_user_ids(self) -> List[str]:
+        """Distinct user_ids that have at least one resume chunk in Chroma."""
+        try:
+            results = self.resume_store.get(include=["metadatas"])
+            seen: Set[str] = set()
+            for meta in results.get("metadatas") or []:
+                if not meta:
+                    continue
+                uid = str(meta.get("user_id") or "").strip()
+                if uid:
+                    seen.add(uid)
+            return sorted(seen)
+        except Exception as e:
+            logger.warning("list_indexed_user_ids failed: %s", e)
+            return []
+
+    async def ensure_user_resume_indexed(self, user_id: str) -> Dict[str, Any]:
+        """If a file exists on disk but Chroma has no chunks, re-process the upload."""
+        uid = str(user_id).strip()
+        stats = await self.get_user_resume_stats(uid)
+        if stats.get("success") and (stats.get("chunk_count") or 0) > 0:
+            return stats
+        upload_path = self._latest_upload_path(uid)
+        if not upload_path:
+            return stats
+        logger.info("Re-indexing resume from disk for user_id=%s path=%s", uid, upload_path)
+        result = await self.process_resume(uid, upload_path)
+        if result.get("success"):
+            return await self.get_user_resume_stats(uid)
+        return stats
+
     async def get_user_resume_stats(self, user_id: str) -> Dict[str, Any]:
         try:
             uid = str(user_id).strip()
             results = self.resume_store.get(where={"user_id": uid}, include=["documents"])
             docs = [d for d in (results.get("documents") or []) if d and str(d).strip()]
-            return {"success": True, "chunk_count": len(docs),
-                    "total_chars": sum(len(d) for d in docs)}
+            upload_path = self._latest_upload_path(uid)
+            upload_filename = os.path.basename(upload_path) if upload_path else None
+            return {
+                "success": True,
+                "chunk_count": len(docs),
+                "total_chars": sum(len(d) for d in docs),
+                "upload_filename": upload_filename,
+                "has_upload_file": bool(upload_path),
+            }
         except Exception as e:
             return {"success": False, "error": str(e)}
 

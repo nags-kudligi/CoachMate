@@ -227,24 +227,41 @@ async def check_resume_exists(
         Resume existence status
     """
     try:
-        result = await resume_rag.get_user_resume_stats(user_id)
-        
+        result = await resume_rag.ensure_user_resume_indexed(user_id)
+
         chunk_count = result.get("chunk_count") or 0
-        if result["success"] and chunk_count > 0:
+        if result.get("success") and chunk_count > 0:
             return {
                 "status": "success",
                 "has_resume": True,
                 "chunk_count": chunk_count,
+                "upload_filename": result.get("upload_filename"),
             }
-        else:
-            return {
-                "status": "success",
-                "has_resume": False,
-                "chunk_count": 0,
-            }
-            
+        return {
+            "status": "success",
+            "has_resume": False,
+            "chunk_count": 0,
+            "upload_filename": result.get("upload_filename"),
+            "has_upload_file": bool(result.get("has_upload_file")),
+        }
+
     except Exception as e:
         raise HTTPException(
             status_code=500,
             detail=f"Failed to check resume status: {str(e)}"
+        )
+
+
+@router.get("/indexed-users")
+async def list_indexed_resume_users(
+    resume_rag: ResumeRAGPipeline = Depends(get_resume_rag),
+):
+    """User IDs with indexed resume chunks (helps the browser recover a stale session id)."""
+    try:
+        user_ids = resume_rag.list_indexed_user_ids()
+        return {"status": "success", "user_ids": user_ids}
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to list indexed resume users: {str(e)}",
         )

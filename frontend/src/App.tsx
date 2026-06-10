@@ -26,9 +26,6 @@ const clearStoredResumeLabel = (userId: string) => {
   localStorage.removeItem(resumeLabelStorageKey(userId));
 };
 
-const resumeDisplayLabel = (userId: string): string =>
-  getStoredResumeLabel(userId) || 'Saved resume on file';
-
 const companies = ['Google', 'Amazon', 'Microsoft', 'Apple', 'Meta', 'Netflix', 'Tesla'];
 
 const CompanyChip = memo(
@@ -64,18 +61,22 @@ const CompanyChip = memo(
 
 type AnsweredSessionRow = {
   kind: 'answered';
+  questionNumber: number;
   score: number;
   markdown: string;
   improvements: string[];
   strengths: string[];
 };
 
-type SkippedSessionRow = { kind: 'skipped' };
+type SkippedSessionRow = { kind: 'skipped'; questionNumber: number };
 
 type SessionRow = AnsweredSessionRow | SkippedSessionRow;
 
+const sortSessionRows = (rows: SessionRow[]): SessionRow[] =>
+  [...rows].sort((a, b) => a.questionNumber - b.questionNumber);
+
 const App: React.FC = () => {
-  const [userId] = useState(() => {
+  const [userId, setUserId] = useState(() => {
     const stored = localStorage.getItem('user_id');
     if (stored) return stored;
     const id = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -95,6 +96,7 @@ const App: React.FC = () => {
   const [answerText, setAnswerText] = useState('');
   /** One entry per question in order (answered or skipped) */
   const [sessionRows, setSessionRows] = useState<SessionRow[]>([]);
+  const sessionRowsRef = useRef<SessionRow[]>([]);
 
   const [loadingQuestion, setLoadingQuestion] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -103,6 +105,35 @@ const App: React.FC = () => {
   const priorQuestionsRef = useRef<string[]>([]);
   /** True for this session if /resume/check had chunks at Start — keeps all questions resume-based even if UI state lags */
   const sessionResumeGroundingRef = useRef(false);
+  /** Aborted only when the user skips — not on a new submit click */
+  const evaluateAbortRef = useRef<AbortController | null>(null);
+  const submittingRef = useRef(false);
+  const skippingRef = useRef(false);
+
+  const syncSessionRows = useCallback((rows: SessionRow[]) => {
+    sessionRowsRef.current = rows;
+    setSessionRows(rows);
+  }, []);
+
+  /** Record outcome for a question; returns false if that slot was already filled. */
+  const recordSessionRow = useCallback(
+    (row: SessionRow): boolean => {
+      if (sessionRowsRef.current.some((r) => r.questionNumber === row.questionNumber)) {
+        return false;
+      }
+      syncSessionRows([...sessionRowsRef.current, row]);
+      return true;
+    },
+    [syncSessionRows]
+  );
+
+  const clearSessionProgress = useCallback(() => {
+    evaluateAbortRef.current?.abort();
+    evaluateAbortRef.current = null;
+    submittingRef.current = false;
+    skippingRef.current = false;
+    syncSessionRows([]);
+  }, [syncSessionRows]);
 
   /** Voice assist: TTS for questions/feedback + Web Speech dictation (same browser APIs as travel-agent-2025 TTS layer). */
   const [voiceAssist, setVoiceAssist] = useState(false);
@@ -137,14 +168,48 @@ const App: React.FC = () => {
     return () => clearInterval(t);
   }, []);
 
+  const applyResumeCheckResult = useCallback(
+    (
+      data: { has_resume?: boolean; chunk_count?: number; upload_filename?: string | null },
+      forUserId: string = userId
+    ) => {
+      const hasResume = !!(data?.has_resume && (data.chunk_count ?? 0) > 0);
+      setResumeUploaded(hasResume);
+      if (hasResume) {
+        setResumeFileLabel(
+          getStoredResumeLabel(forUserId) || data.upload_filename || 'Saved resume on file'
+        );
+      } else {
+        setResumeFileLabel(null);
+      }
+      return hasResume;
+    },
+    [userId]
+  );
+
   useEffect(() => {
+    if (healthOk !== true) return;
+
     let cancelled = false;
     (async () => {
       try {
-        const data = await resumeApi.checkResume(userId);
-        if (!cancelled && data?.has_resume && (data.chunk_count ?? 0) > 0) {
-          setResumeUploaded(true);
-          setResumeFileLabel(resumeDisplayLabel(userId));
+        let activeUserId = userId;
+        let data = await resumeApi.checkResume(activeUserId);
+        if (
+          !cancelled &&
+          !(data?.has_resume && (data.chunk_count ?? 0) > 0)
+        ) {
+          const indexed = await resumeApi.listIndexedUsers();
+          const candidates = indexed.user_ids ?? [];
+          if (candidates.length === 1 && candidates[0] !== activeUserId) {
+            activeUserId = candidates[0];
+            localStorage.setItem('user_id', activeUserId);
+            setUserId(activeUserId);
+            data = await resumeApi.checkResume(activeUserId);
+          }
+        }
+        if (!cancelled) {
+          applyResumeCheckResult(data, activeUserId);
         }
       } catch {
         /* ignore */
@@ -153,7 +218,7 @@ const App: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, healthOk, applyResumeCheckResult]);
 
   const beginRecognitionRef = useRef<() => void>(() => {});
 
@@ -377,8 +442,9 @@ const App: React.FC = () => {
   const startSession = useCallback(async () => {
     setError(null);
     lastSpokenQuestionRef.current = '';
+    clearSessionProgress();
+    setSubmitting(false);
     setSessionComplete(false);
-    setSessionRows([]);
     setQuestionIndex(0);
     setAnswerText('');
     priorQuestionsRef.current = [];
@@ -387,8 +453,7 @@ const App: React.FC = () => {
       const data = await resumeApi.checkResume(userId);
       serverHasResume = !!(data?.has_resume && (data.chunk_count ?? 0) > 0);
       if (serverHasResume) {
-        setResumeUploaded(true);
-        setResumeFileLabel((prev) => prev || resumeDisplayLabel(userId));
+        applyResumeCheckResult(data);
       }
     } catch {
       /* ignore */
@@ -402,7 +467,7 @@ const App: React.FC = () => {
     sessionResumeGroundingRef.current = useResumeThisSession;
     setSessionActive(true);
     await fetchQuestion(selectedCompany, 1, { resumeBasedOverride: true });
-  }, [selectedCompany, fetchQuestion, userId, resumeUploaded]);
+  }, [selectedCompany, fetchQuestion, userId, resumeUploaded, applyResumeCheckResult, clearSessionProgress]);
 
   const handleResumeFile = useCallback(
     async (fileList: FileList | null) => {
@@ -448,6 +513,8 @@ const App: React.FC = () => {
   }, [userId]);
 
   const resetSession = useCallback(() => {
+    clearSessionProgress();
+    setSubmitting(false);
     userWantsMicRef.current = false;
     haltingForTtsRef.current = false;
     ttsService.cancel();
@@ -467,11 +534,10 @@ const App: React.FC = () => {
     setQuestionIndex(0);
     setCurrentQuestion('');
     setAnswerText('');
-    setSessionRows([]);
     setError(null);
     priorQuestionsRef.current = [];
     sessionResumeGroundingRef.current = false;
-  }, []);
+  }, [clearSessionProgress]);
 
   const advanceAfterQuestion = useCallback(
     async (fromIndex: number) => {
@@ -488,48 +554,64 @@ const App: React.FC = () => {
   );
 
   const handleSubmitAnswer = useCallback(async () => {
-    if (!answerText.trim() || submitting || loadingQuestion || sessionComplete) return;
+    if (!answerText.trim() || submittingRef.current || loadingQuestion || sessionComplete) return;
 
+    const forQuestion = questionIndex + 1;
+    const atQuestionIndex = questionIndex;
+    const answerSnapshot = answerText;
+    const questionSnapshot = currentQuestion;
+
+    const controller = new AbortController();
+    evaluateAbortRef.current = controller;
+
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
       const res = await chatApi.evaluateAnswer(
-        answerText,
+        answerSnapshot,
         userId,
         selectedCompany,
-        currentQuestion,
-        questionIndex + 1
+        questionSnapshot,
+        forQuestion,
+        controller.signal
       );
-      const parsed = parseEvaluationResponse(res);
 
+      const parsed = parseEvaluationResponse(res);
       const answeredRow: AnsweredSessionRow = {
         kind: 'answered',
+        questionNumber: forQuestion,
         score: parsed.overallScore,
         markdown: parsed.markdown,
         improvements: parsed.improvements,
         strengths: parsed.strengths,
       };
-      setSessionRows((prev) => [...prev, answeredRow]);
+
+      recordSessionRow(answeredRow);
       setAnswerText('');
 
       if (voiceAssist) {
-        const isLast = questionIndex + 1 >= TOTAL_QUESTIONS;
+        const isLast = forQuestion >= TOTAL_QUESTIONS;
         ttsService.speak(
           isLast
             ? 'Session complete. Your full feedback is ready.'
-            : `Answer recorded. Question ${questionIndex + 2} of ${TOTAL_QUESTIONS}.`
+            : `Answer recorded. Question ${forQuestion + 1} of ${TOTAL_QUESTIONS}.`
         );
       }
 
-      await advanceAfterQuestion(questionIndex);
+      await advanceAfterQuestion(atQuestionIndex);
     } catch (e) {
+      if (controller.signal.aborted) return;
       setError(formatApiError(e));
     } finally {
+      if (evaluateAbortRef.current === controller) {
+        evaluateAbortRef.current = null;
+      }
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }, [
     answerText,
-    submitting,
     loadingQuestion,
     sessionComplete,
     userId,
@@ -538,20 +620,43 @@ const App: React.FC = () => {
     questionIndex,
     voiceAssist,
     advanceAfterQuestion,
+    recordSessionRow,
   ]);
 
   const handleSkipQuestion = useCallback(async () => {
-    if (loadingQuestion || sessionComplete || submitting) return;
+    if (sessionComplete || skippingRef.current) return;
+
+    if (answerText.trim()) {
+      const ok = window.confirm(
+        'Skip this question? Anything in the answer box will not be scored or evaluated.'
+      );
+      if (!ok) return;
+    }
+
+    skippingRef.current = true;
+    evaluateAbortRef.current?.abort();
+    evaluateAbortRef.current = null;
+    submittingRef.current = false;
+    setSubmitting(false);
+
+    const forQuestion = questionIndex + 1;
+    const atQuestionIndex = questionIndex;
+
     setError(null);
-    setSessionRows((prev) => [...prev, { kind: 'skipped' }]);
+    recordSessionRow({ kind: 'skipped', questionNumber: forQuestion });
     setAnswerText('');
-    await advanceAfterQuestion(questionIndex);
+
+    try {
+      await advanceAfterQuestion(atQuestionIndex);
+    } finally {
+      skippingRef.current = false;
+    }
   }, [
-    loadingQuestion,
     sessionComplete,
-    submitting,
+    answerText,
     questionIndex,
     advanceAfterQuestion,
+    recordSessionRow,
   ]);
 
   const handleKeyDown = useCallback(
@@ -564,10 +669,11 @@ const App: React.FC = () => {
     [handleSubmitAnswer]
   );
 
-  const answeredRows = sessionRows.filter(
+  const orderedSessionRows = sortSessionRows(sessionRows);
+  const answeredRows = orderedSessionRows.filter(
     (r): r is AnsweredSessionRow => r.kind === 'answered'
   );
-  const skippedCount = sessionRows.filter((r) => r.kind === 'skipped').length;
+  const skippedCount = orderedSessionRows.filter((r) => r.kind === 'skipped').length;
   const avgScore =
     answeredRows.length > 0
       ? answeredRows.reduce((a, r) => a + r.score, 0) / answeredRows.length
@@ -861,7 +967,7 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   className="submit-answer-btn"
-                  onClick={handleSubmitAnswer}
+                  onClick={() => void handleSubmitAnswer()}
                   disabled={submitting || loadingQuestion || !answerText.trim()}
                 >
                   {submitting ? 'Evaluating…' : 'Submit'}
@@ -869,8 +975,7 @@ const App: React.FC = () => {
                 <button
                   type="button"
                   className="skip-question-btn"
-                  onClick={handleSkipQuestion}
-                  disabled={submitting || loadingQuestion}
+                  onClick={() => void handleSkipQuestion()}
                 >
                   Skip
                 </button>
@@ -955,11 +1060,11 @@ const App: React.FC = () => {
                 </p>
               </div>
 
-              {answeredRows.length > 0 && (
+              {orderedSessionRows.length > 0 && (
                 <ol style={{ paddingLeft: 20, margin: '0 0 28px', color: 'var(--text-primary)' }}>
-                  {sessionRows.map((row, i) => (
-                    <li key={i} style={{ marginBottom: 8 }}>
-                      Question {i + 1}:{' '}
+                  {orderedSessionRows.map((row) => (
+                    <li key={row.questionNumber} style={{ marginBottom: 8 }}>
+                      Question {row.questionNumber}:{' '}
                       {row.kind === 'answered' ? (
                         <strong>{row.score.toFixed(1)}</strong>
                       ) : (
@@ -1019,14 +1124,17 @@ const App: React.FC = () => {
                   >
                     Feedback by question
                   </h2>
-                  {sessionRows.map((row, i) =>
+                  {orderedSessionRows.map((row) =>
                     row.kind === 'skipped' ? (
-                      <p key={i} style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 16 }}>
-                        Question {i + 1}: skipped — not scored
+                      <p
+                        key={row.questionNumber}
+                        style={{ fontSize: 14, color: 'var(--text-muted)', marginBottom: 16 }}
+                      >
+                        Question {row.questionNumber}: skipped — not scored
                       </p>
                     ) : (
-                      <div key={i} className="feedback-card" style={{ marginBottom: 16 }}>
-                        <p className="feedback-card-title">Question {i + 1}</p>
+                      <div key={row.questionNumber} className="feedback-card" style={{ marginBottom: 16 }}>
+                        <p className="feedback-card-title">Question {row.questionNumber}</p>
                         <FeedbackPanel markdown={row.markdown} />
                       </div>
                     )

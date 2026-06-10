@@ -55,15 +55,20 @@ export const chatApi = {
     userId: string,
     company?: string,
     question?: string,
-    questionIndex?: number
+    questionIndex?: number,
+    signal?: AbortSignal
   ): Promise<ChatResponse> => {
-    const response = await api.post('/api/chat/evaluate-answer', {
-      message: answer,
-      user_id: userId,
-      company: company,
-      question: question,
-      question_index: questionIndex,
-    });
+    const response = await api.post(
+      '/api/chat/evaluate-answer',
+      {
+        message: answer,
+        user_id: userId,
+        company: company,
+        question: question,
+        question_index: questionIndex,
+      },
+      { signal }
+    );
     return response.data;
   },
 };
@@ -87,8 +92,20 @@ export const resumeApi = {
     return response.data;
   },
 
-  checkResume: async (userId: string): Promise<{ has_resume?: boolean; chunk_count?: number }> => {
+  checkResume: async (
+    userId: string
+  ): Promise<{
+    has_resume?: boolean;
+    chunk_count?: number;
+    upload_filename?: string | null;
+    has_upload_file?: boolean;
+  }> => {
     const response = await api.get(`/api/resume/check/${encodeURIComponent(userId)}`);
+    return response.data;
+  },
+
+  listIndexedUsers: async (): Promise<{ user_ids?: string[] }> => {
+    const response = await api.get('/api/resume/indexed-users');
     return response.data;
   },
 };
