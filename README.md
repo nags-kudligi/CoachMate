@@ -118,8 +118,6 @@ CoachMate/
 - Node.js **16+**
 - API keys: `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `SECRET_KEY`
 
-> **Tip:** Answer evaluation works best with a working **Anthropic** key. If Gemini fails (model 404 / quota), Claude provides the full score and feedback. Set `CLAUDE_MODEL` to a model your account supports (e.g. `claude-sonnet-4-20250514`).
-
 ### Backend
 
 ```bash
@@ -137,7 +135,6 @@ ANTHROPIC_API_KEY=your_anthropic_key
 OPENAI_API_KEY=your_openai_key
 SECRET_KEY=your_long_random_secret
 
-# Optional — recommended if gemini-1.5-flash 404s on your account
 # GEMINI_MODEL=gemini-2.0-flash
 # GEMINI_EMBEDDING_MODEL=models/gemini-embedding-001
 # CLAUDE_MODEL=claude-sonnet-4-20250514

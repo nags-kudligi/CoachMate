@@ -33,9 +33,7 @@ from app.services.agent.tools.interview_tools import EvaluateAnswerTool, Evaluat
 
 logger = logging.getLogger(__name__)
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Singleton MCP server instance (created once at import time; mounted in main.py)
-# ─────────────────────────────────────────────────────────────────────────────
 mcp_server = Server("CoachMate")
 
 # Lazy-initialised service dependencies (injected via init_mcp_server)
@@ -68,9 +66,7 @@ def init_mcp_server(
     logger.info("MCP server dependencies initialised")
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Tool registry — what MCP clients see when they call tools/list
-# ─────────────────────────────────────────────────────────────────────────────
 @mcp_server.list_tools()
 async def list_tools() -> List[types.Tool]:
     """List all available tools to connected MCP clients."""
@@ -194,9 +190,7 @@ async def list_tools() -> List[types.Tool]:
     ]
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Tool dispatcher — receives JSON-RPC call_tool requests and routes them
-# ─────────────────────────────────────────────────────────────────────────────
 @mcp_server.call_tool()
 async def call_tool(name: str, arguments: dict) -> List[types.TextContent]:
     """Execute a tool request from an MCP client."""
@@ -253,9 +247,7 @@ async def call_tool(name: str, arguments: dict) -> List[types.TextContent]:
     return [types.TextContent(type="text", text=text)]
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Internal helpers
-# ─────────────────────────────────────────────────────────────────────────────
 async def _handle_generate_question(args: dict) -> str:
     """
     Generate a behavioral interview question via the InterviewCoachAgent.

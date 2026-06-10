@@ -36,9 +36,7 @@ class InterviewCoachAgent:
             "retrieve_examples":  RetrieveExamplesTool(rag_pipeline),
         }
 
-    # ──────────────────────────────────────────────────────────
     # Main entry point
-    # ──────────────────────────────────────────────────────────
     async def process_message(
         self,
         user_message: str,
@@ -105,9 +103,7 @@ class InterviewCoachAgent:
                 "tools_used": [],
             }
 
-    # ──────────────────────────────────────────────────────────
     # Question generation (direct — used by /generate-question)
-    # ──────────────────────────────────────────────────────────
     _STATIC_QUESTION_TEMPLATES = (
         "Tell me about a time you drove alignment across teams or influenced stakeholders without direct authority at {c}. What was at stake, what did you do, and what was the outcome?",
         "Describe a conflict or strong disagreement you navigated at {c}. How did you handle it, and what changed as a result?",
@@ -157,10 +153,7 @@ class InterviewCoachAgent:
         question_index: int,
         previous_questions: Optional[List[str]] = None,
     ) -> str:
-        """
-        Step 2 only (questions 3–5): standard behavioral questions with no resume text, no user
-        embeddings, and no RAG retrieval — fully separate from resume-grounded generation.
-        """
+        """General behavioral question with no resume or company KB context."""
         return await self.generate_question(
             company=company,
             user_id=user_id,
@@ -180,7 +173,6 @@ class InterviewCoachAgent:
         """Company-scoped question: Gemini → Claude → OpenAI → static fallback."""
         prev = list(previous_questions or [])
         session_ctx = self._session_question_instructions(question_index, 5, prev)
-        # Step 2 / general slots: no company KB RAG and no resume pipeline (handled only in ResumeRAGPipeline)
         if general_behavioral_only:
             rag_context: Optional[str] = None
         else:
@@ -224,9 +216,7 @@ class InterviewCoachAgent:
         logger.warning("All LLM question providers failed; using static question for %s", company)
         return self._static_interview_question(company, question_index)
 
-    # ──────────────────────────────────────────────────────────
     # Answer evaluation (direct — used by /evaluate-answer)
-    # ──────────────────────────────────────────────────────────
     async def evaluate_answer(self, answer: str, user_id: str, company: str = "", question: str = "") -> Dict[str, Any]:
         """Evaluate a STAR answer using both local AnswerEvaluator and Claude."""
         from app.services.interview.answer_evaluator import AnswerEvaluator
@@ -269,9 +259,7 @@ class InterviewCoachAgent:
         )
         return merged
 
-    # ──────────────────────────────────────────────────────────
     # Private helpers
-    # ──────────────────────────────────────────────────────────
     async def _retrieve_rag_context(self, query: str, company: Optional[str] = None) -> str:
         try:
             enriched_parts = [query.strip()]

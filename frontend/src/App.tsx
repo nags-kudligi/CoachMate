@@ -87,25 +87,20 @@ const App: React.FC = () => {
   const [healthOk, setHealthOk] = useState<boolean | null>(null);
   const [selectedCompany, setSelectedCompany] = useState('Google');
 
-  /** false until user clicks Start full session */
   const [sessionActive, setSessionActive] = useState(false);
   const [sessionComplete, setSessionComplete] = useState(false);
 
   const [questionIndex, setQuestionIndex] = useState(0);
   const [currentQuestion, setCurrentQuestion] = useState('');
   const [answerText, setAnswerText] = useState('');
-  /** One entry per question in order (answered or skipped) */
   const [sessionRows, setSessionRows] = useState<SessionRow[]>([]);
   const sessionRowsRef = useRef<SessionRow[]>([]);
 
   const [loadingQuestion, setLoadingQuestion] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Questions already shown this session — sent to API so the next one is not a repeat */
   const priorQuestionsRef = useRef<string[]>([]);
-  /** True for this session if /resume/check had chunks at Start — keeps all questions resume-based even if UI state lags */
   const sessionResumeGroundingRef = useRef(false);
-  /** Aborted only when the user skips — not on a new submit click */
   const evaluateAbortRef = useRef<AbortController | null>(null);
   const submittingRef = useRef(false);
   const skippingRef = useRef(false);
@@ -115,7 +110,6 @@ const App: React.FC = () => {
     setSessionRows(rows);
   }, []);
 
-  /** Record outcome for a question; returns false if that slot was already filled. */
   const recordSessionRow = useCallback(
     (row: SessionRow): boolean => {
       if (sessionRowsRef.current.some((r) => r.questionNumber === row.questionNumber)) {
@@ -135,7 +129,6 @@ const App: React.FC = () => {
     syncSessionRows([]);
   }, [syncSessionRows]);
 
-  /** Voice assist: TTS for questions/feedback + Web Speech dictation (same browser APIs as travel-agent-2025 TTS layer). */
   const [voiceAssist, setVoiceAssist] = useState(false);
   const [micListening, setMicListening] = useState(false);
   const [ttsMuted, setTtsMuted] = useState(false);

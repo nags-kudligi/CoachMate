@@ -240,7 +240,6 @@ def _default_company_values_context(company: str) -> str:
     )
 
 
-# ── Lazily initialised singletons (reused across requests) ──
 _rag_pipeline: Optional[RAGPipeline] = None
 _interview_agent: Optional[InterviewCoachAgent] = None
 _mcp_orchestrator: Optional[MCPOrchestrator] = None
@@ -291,9 +290,6 @@ async def _mcp_generate_question(
     return question, ["mcp_generate_question", "mcp_protocol"]
 
 
-# ─────────────────────────────────────────────────────────────
-# POST /api/chat/generate-question
-# ─────────────────────────────────────────────────────────────
 @router.post("/generate-question", response_model=ChatResponse)
 async def generate_question(
     request: ChatRequest,
@@ -418,9 +414,6 @@ async def generate_question(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# ─────────────────────────────────────────────────────────────
-# POST /api/chat/evaluate-answer
-# ─────────────────────────────────────────────────────────────
 @router.post("/evaluate-answer", response_model=ChatResponse)
 async def evaluate_answer(
     request: ChatRequest,
@@ -538,9 +531,6 @@ async def evaluate_answer(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# ─────────────────────────────────────────────────────────────
-# POST /api/chat/message  — routed through MCPOrchestrator (MCP client)
-# ─────────────────────────────────────────────────────────────
 @router.post("/message", response_model=ChatResponse)
 async def send_message(
     request: ChatRequest,
@@ -598,9 +588,6 @@ async def send_message(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# ─────────────────────────────────────────────────────────────
-# GET /api/chat/history/{user_id}
-# ─────────────────────────────────────────────────────────────
 @router.get("/history/{user_id}")
 async def get_chat_history(
     user_id: str,
@@ -615,9 +602,6 @@ async def get_chat_history(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# ─────────────────────────────────────────────────────────────
-# GET /api/chat/sessions/{user_id}
-# ─────────────────────────────────────────────────────────────
 @router.get("/sessions/{user_id}")
 async def get_chat_sessions(
     user_id: str,
@@ -630,9 +614,6 @@ async def get_chat_sessions(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-# ─────────────────────────────────────────────────────────────
-# POST /api/chat/feedback
-# ─────────────────────────────────────────────────────────────
 @router.post("/feedback")
 async def submit_feedback(feedback: Feedback):
     try:

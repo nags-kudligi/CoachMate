@@ -15,7 +15,6 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 
-# ── Minimal fake embedding that returns fixed-length vectors ──────────────────
 class _FakeEmbeddings:
     def embed_documents(self, texts):
         return [[0.1] * 768 for _ in texts]

@@ -1,7 +1,4 @@
-"""
-MemoryManager — SQLite-backed persistent memory for users.
-Fixes: missing __init__ data structures, missing defaultdict initialisations.
-"""
+"""SQLite-backed persistent memory for users."""
 
 import json
 import uuid
@@ -21,7 +18,6 @@ class MemoryManager:
     def __init__(self):
         self.db_path = Path("./behavioral_coaching.db")
 
-        # ── In-memory caches (persist to SQLite for chat; others are in-memory for this session) ──
         self.user_preferences: Dict[str, Dict[str, Any]] = defaultdict(dict)
         self.user_traits:      Dict[str, List[Dict[str, Any]]] = defaultdict(list)
         self.user_goals:       Dict[str, List[Dict[str, Any]]] = defaultdict(list)
@@ -31,9 +27,7 @@ class MemoryManager:
 
         self._init_database()
 
-    # ────────────────────────────────────────────────────────────
     # DB setup
-    # ────────────────────────────────────────────────────────────
     def _init_database(self):
         try:
             with sqlite3.connect(self.db_path) as conn:
@@ -66,9 +60,7 @@ class MemoryManager:
             logger.error(f"DB init failed: {e}")
             raise
 
-    # ────────────────────────────────────────────────────────────
     # Preferences
-    # ────────────────────────────────────────────────────────────
     async def save_preference(self, user_id: str, preference_data: Dict[str, Any], confidence: float = 0.8) -> Dict[str, Any]:
         try:
             pid = str(uuid.uuid4())
@@ -86,9 +78,7 @@ class MemoryManager:
             for k, v in self.user_preferences.get(user_id, {}).items()
         ]
 
-    # ────────────────────────────────────────────────────────────
     # Traits
-    # ────────────────────────────────────────────────────────────
     async def save_trait(self, user_id: str, trait_name: str, trait_value: float, confidence: float = 0.8) -> Dict[str, Any]:
         try:
             tid = str(uuid.uuid4())
@@ -108,9 +98,7 @@ class MemoryManager:
     async def get_traits(self, user_id: str) -> List[Dict[str, Any]]:
         return self.user_traits.get(user_id, [])
 
-    # ────────────────────────────────────────────────────────────
     # Goals
-    # ────────────────────────────────────────────────────────────
     async def save_goal(self, user_id: str, goal: str, category: str = "general") -> Dict[str, Any]:
         try:
             gid = str(uuid.uuid4())
@@ -123,9 +111,7 @@ class MemoryManager:
     async def get_goals(self, user_id: str) -> List[Dict[str, Any]]:
         return self.user_goals.get(user_id, [])
 
-    # ────────────────────────────────────────────────────────────
     # Triggers
-    # ────────────────────────────────────────────────────────────
     async def save_trigger(self, user_id: str, trigger: str, severity: str = "medium") -> Dict[str, Any]:
         try:
             tid = str(uuid.uuid4())
@@ -138,9 +124,7 @@ class MemoryManager:
     async def get_triggers(self, user_id: str) -> List[Dict[str, Any]]:
         return self.user_triggers.get(user_id, [])
 
-    # ────────────────────────────────────────────────────────────
     # Insights
-    # ────────────────────────────────────────────────────────────
     async def save_insight(self, user_id: str, insight: str, context: Optional[str] = None) -> Dict[str, Any]:
         try:
             iid = str(uuid.uuid4())
@@ -154,9 +138,7 @@ class MemoryManager:
         cutoff = datetime.utcnow() - timedelta(days=days_back)
         return [i for i in self.user_insights.get(user_id, []) if i["created_at"] > cutoff]
 
-    # ────────────────────────────────────────────────────────────
     # Mood
-    # ────────────────────────────────────────────────────────────
     async def save_mood_entry(self, user_id: str, mood_score: float, mood_tags: Optional[List[str]] = None,
                               context: Optional[str] = None) -> Dict[str, Any]:
         try:
@@ -172,9 +154,7 @@ class MemoryManager:
         cutoff = datetime.utcnow() - timedelta(days=days_back)
         return [m for m in self.user_mood.get(user_id, []) if m["timestamp"] > cutoff]
 
-    # ────────────────────────────────────────────────────────────
     # Chat history (SQLite-persisted)
-    # ────────────────────────────────────────────────────────────
     async def save_chat_message(self, user_id: str, session_id: str, content: str,
                                 message_type: str, metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         try:
@@ -212,9 +192,7 @@ class MemoryManager:
             logger.error(f"get_chat_history failed: {e}")
             return []
 
-    # ────────────────────────────────────────────────────────────
     # Interview sessions (SQLite-persisted)
-    # ────────────────────────────────────────────────────────────
     async def save_interview_session(self, user_id: str, company: str, final_score: float,
                                      questions_answered: int, session_data: Dict[str, Any]) -> Dict[str, Any]:
         try:
@@ -241,9 +219,7 @@ class MemoryManager:
         except Exception as e:
             return []
 
-    # ────────────────────────────────────────────────────────────
     # Summary helper
-    # ────────────────────────────────────────────────────────────
     async def get_user_summary(self, user_id: str) -> Dict[str, Any]:
         prefs    = await self.get_preferences(user_id)
         traits   = await self.get_traits(user_id)

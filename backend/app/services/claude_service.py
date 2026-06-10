@@ -20,9 +20,7 @@ class ClaudeService:
         self.client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
         self.model = settings.claude_model  # from .env
 
-    # ────────────────────────────────────────────────────────────────
     # Internal helper
-    # ────────────────────────────────────────────────────────────────
     def _chat(self, system: str, user: str, max_tokens: int = 2000, temperature: float = 0.7) -> str:
         """Single-turn Messages call; returns the text content."""
         response = self.client.messages.create(
@@ -33,9 +31,7 @@ class ClaudeService:
         )
         return response.content[0].text.strip()
 
-    # ────────────────────────────────────────────────────────────────
     # Question generation
-    # ────────────────────────────────────────────────────────────────
     async def generate_interview_questions(
         self,
         company: str,
@@ -100,9 +96,7 @@ Return ONLY a JSON array:
             logger.error(f"generate_interview_questions failed for {company}: {e}")
             raise
 
-    # ────────────────────────────────────────────────────────────────
     # Single question (used by chat route)
-    # ────────────────────────────────────────────────────────────────
     async def generate_single_question(
         self,
         company: str,
@@ -124,9 +118,7 @@ Return ONLY a JSON array:
             else f"Tell me about a time you demonstrated leadership in a situation relevant to a {company} interview."
         )
 
-    # ────────────────────────────────────────────────────────────────
     # Answer evaluation
-    # ────────────────────────────────────────────────────────────────
     async def evaluate_answer(
         self,
         question: str,
@@ -188,9 +180,7 @@ Scoring: each STAR component 1-10, overall = average, company_fit 1-10."""
             logger.error(f"evaluate_answer failed: {e}")
             raise
 
-    # ────────────────────────────────────────────────────────────────
     # Final assessment
-    # ────────────────────────────────────────────────────────────────
     async def generate_final_assessment(
         self,
         company: str,
@@ -249,9 +239,7 @@ Return ONLY this JSON:
             logger.error(f"generate_final_assessment failed: {e}")
             raise
 
-    # ────────────────────────────────────────────────────────────────
     # Coach chat (general)
-    # ────────────────────────────────────────────────────────────────
     async def coach_chat(
         self,
         user_message: str,

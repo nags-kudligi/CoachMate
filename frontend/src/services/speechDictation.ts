@@ -1,7 +1,4 @@
-/**
- * Browser speech-to-text (Web Speech API). Chrome/Edge work best; Safari support varies.
- * Complements ttsService — same stack as travel-agent voice UX without a Live API key in the client.
- */
+/** Browser speech-to-text via the Web Speech API. Chrome/Edge work best; Safari support varies. */
 
 export function isSpeechRecognitionSupported(): boolean {
   if (typeof window === 'undefined') return false;

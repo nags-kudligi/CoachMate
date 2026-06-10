@@ -1,7 +1,4 @@
-/**
- * Text-to-speech via Web Speech API (SpeechSynthesis), aligned with
- * travel-agent-2025 Final/services/ttsService.ts — speak AI copy and pause mic while talking.
- */
+/** Text-to-speech via the Web Speech API (SpeechSynthesis). */
 
 class TTSService {
   private synthesis: SpeechSynthesis;

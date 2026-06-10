@@ -9,9 +9,7 @@ from app.services.agent.tools.base_tool import BaseTool, ToolInput, ToolOutput
 from app.services.interview.answer_evaluator import AnswerEvaluator
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Shared fallback question bank (used only when RAG returns nothing)
-# ─────────────────────────────────────────────────────────────────────────────
 _FALLBACK_QUESTIONS: Dict[str, List[str]] = {
     "leadership": [
         "Tell me about a time you took initiative on a project that was outside your formal responsibilities.",
@@ -97,9 +95,7 @@ _TIPS_BY_CATEGORY: Dict[str, List[str]] = {
 }
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # I/O schemas
-# ─────────────────────────────────────────────────────────────────────────────
 class GenerateQuestionInput(ToolInput):
     category: str = Field(..., description=(
         "Category: 'leadership', 'teamwork', 'problem-solving', 'failure', 'results', 'customer-focus'"
@@ -158,9 +154,7 @@ class RetrieveExamplesOutput(ToolOutput):
     total_found: int = Field(default=0)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # GenerateQuestionTool — RAG-grounded, falls back to curated bank
-# ─────────────────────────────────────────────────────────────────────────────
 class GenerateQuestionTool(BaseTool):
     """
     Generate behavioral interview questions.
@@ -188,7 +182,6 @@ class GenerateQuestionTool(BaseTool):
             difficulty = validated.difficulty
             company = validated.company or ""
 
-            # ── 1. Try RAG-grounded generation ────────────────────────────
             if self.rag_pipeline:
                 rag_question = await self._rag_grounded_question(
                     category=category,
@@ -206,7 +199,6 @@ class GenerateQuestionTool(BaseTool):
                         rag_grounded=True,
                     )
 
-            # ── 2. Fallback to curated bank ────────────────────────────────
             question = self._fallback_question(category, difficulty)
             tips = _TIPS_BY_CATEGORY.get(category, _TIPS_BY_CATEGORY["leadership"])
             return GenerateQuestionOutput(
@@ -280,9 +272,7 @@ class GenerateQuestionTool(BaseTool):
         return GenerateQuestionInput
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # EvaluateAnswerTool
-# ─────────────────────────────────────────────────────────────────────────────
 class EvaluateAnswerTool(BaseTool):
     """Evaluate behavioral interview answers using the STAR framework."""
 
@@ -349,10 +339,6 @@ class EvaluateAnswerTool(BaseTool):
         return EvaluateAnswerInput
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# RewriteAnswerTool — fixed: reuses caller's evaluation dict instead of
-# silently re-running evaluate_answer and discarding the passed-in scores.
-# ─────────────────────────────────────────────────────────────────────────────
 class RewriteAnswerTool(BaseTool):
     """Rewrite and improve behavioral interview answers to strengthen STAR structure."""
 
@@ -367,15 +353,12 @@ class RewriteAnswerTool(BaseTool):
         try:
             validated = self.validate_input(input_data)
             original_answer = validated.original_answer
-            passed_evaluation = validated.evaluation  # may be empty dict
+            passed_evaluation = validated.evaluation
 
-            # ── Use the caller's evaluation when available; only re-evaluate when absent ──
             if passed_evaluation and all(
                 k in passed_evaluation for k in ("situation", "task", "action", "result")
             ):
-                # Reconstruct a lightweight object the rewrite helper can use
                 evaluation = self.evaluator.evaluate_answer(original_answer, "general")
-                # Override scores with the caller's values so feedback stays consistent
                 try:
                     evaluation.situation.score = float(
                         passed_evaluation["situation"].get("score", evaluation.situation.score)
@@ -396,9 +379,8 @@ class RewriteAnswerTool(BaseTool):
                         + evaluation.result.score
                     ) / 4.0
                 except (KeyError, TypeError, ValueError):
-                    pass  # scores stay as freshly calculated above
+                    pass
             else:
-                # No evaluation provided — run a fresh one
                 evaluation = self.evaluator.evaluate_answer(original_answer, "general")
 
             improved_answer = self.evaluator.rewrite_answer(original_answer, evaluation)
@@ -439,9 +421,7 @@ class RewriteAnswerTool(BaseTool):
         return RewriteAnswerInput
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # RetrieveExamplesTool
-# ─────────────────────────────────────────────────────────────────────────────
 class RetrieveExamplesTool(BaseTool):
     """Retrieve example behavioral interview answers from the RAG knowledge base."""
 

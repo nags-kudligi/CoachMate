@@ -120,7 +120,6 @@ class ChatRequest(BaseModel):
     # Multi-question sessions: avoid repeating the same prompt output
     question_index: Optional[int] = None  # 1-based, e.g. 1..5
     previous_questions: Optional[List[str]] = None
-    # First two session questions (of 5) use resume RAG when chunks exist; questions 3–5 are always general behavioral
     resume_based: bool = False
     # The actual interview question the user is answering (used by evaluate-answer)
     question: Optional[str] = None

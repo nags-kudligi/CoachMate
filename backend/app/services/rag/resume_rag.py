@@ -115,7 +115,6 @@ class ResumeRAGPipeline:
             separators=["\n\n\n", "\n\n", "\n•", "\n●", "\n", " ", ""],
         )
 
-        # Two separate Chroma collections (no .persist() — PersistentClient handles this)
         self.company_store = Chroma(
             collection_name=settings.chroma_company_knowledge_collection,
             embedding_function=self.embeddings,
@@ -127,9 +126,7 @@ class ResumeRAGPipeline:
             persist_directory=settings.chroma_persist_directory,
         )
 
-    # ──────────────────────────────────────────────────────────
     # Resume text pre-processing
-    # ──────────────────────────────────────────────────────────
     @staticmethod
     def _segment_resume(text: str) -> List[str]:
         """Split resume text at section headers and company/role boundaries so chunks don't cross jobs."""
@@ -198,9 +195,7 @@ class ResumeRAGPipeline:
         t = re.sub(r'^[\s,;.•●-]+', '', t).strip()
         return t
 
-    # ──────────────────────────────────────────────────────────
     # Resume ingestion
-    # ──────────────────────────────────────────────────────────
     def clear_resume_vectors(self, user_id: str) -> int:
         """Remove this user's resume chunks from Chroma only (no disk file deletes). Returns chunk count removed."""
         uid = str(user_id).strip()
@@ -245,7 +240,7 @@ class ResumeRAGPipeline:
                     "upload_date": datetime.now().isoformat(), "file_path": file_path}
             docs = [Document(page_content=seg, metadata=meta.copy()) for seg in segments]
             chunks = self.text_splitter.split_documents(docs)
-            self.resume_store.add_documents(chunks)  # no .persist() needed
+            self.resume_store.add_documents(chunks)
 
             extracted = await self._extract_resume_insights(text)
             return {"success": True, "chunks_processed": len(chunks), "extracted_info": extracted}
@@ -402,9 +397,7 @@ Return ONLY:
             "not your prior employer unless your resume says so.)"
         )
 
-    # ──────────────────────────────────────────────────────────
     # Step 1: resume-only questions (vector-retrieved chunks; separate from general flow)
-    # ──────────────────────────────────────────────────────────
     async def generate_resume_grounded_question(
         self,
         user_id: str,
@@ -552,9 +545,7 @@ Return only the question text — no numbering, no title, no preamble."""
             resume_slot=resume_slot,
         )
 
-    # ──────────────────────────────────────────────────────────
     # Stats / delete
-    # ──────────────────────────────────────────────────────────
     _UPLOAD_NAME_RE = re.compile(
         r"^(.+)_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(pdf|docx|doc|txt)$",
         re.IGNORECASE,
